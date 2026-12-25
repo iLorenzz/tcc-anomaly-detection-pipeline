@@ -13,7 +13,7 @@ sha256sum --check cilium-linux-${CLI_ARCH}.tar.gz.sha256sum
 sudo tar xzvfC cilium-linux-${CLI_ARCH}.tar.gz /usr/local/bin
 rm cilium-linux-${CLI_ARCH}.tar.gz{,.sha256sum}
 
-cilium install --set=ipam.operator.clusterPoolIPv4PodCIDRList="10.42.0.0/16"
+cilium install --set=ipam.operator.clusterPoolIPv4PodCIDRList="10.42.0.0/16" --set k8sServiceHost=192.168.56.10 --set k8sServicePort=6443
 
 NODE_TOKEN=$(cat /var/lib/rancher/k3s/server/node-token)
 echo "NODE_TOKEN=${NODE_TOKEN}" >> .env.nodes
