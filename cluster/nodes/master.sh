@@ -1,19 +1,33 @@
 #!/usr/bin/env bash
 
-curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC='--flannel-backend=none --disable-network-policy --node-ip=192.168.56.10 --advertise-address=192.168.56.10' sh -
+set -euo pipefail
+
+node_ip="$1"
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+
+curl -sfL https://get.k3s.io |
+  INSTALL_K3S_EXEC="--flannel-backend=none --disable-network-policy --node-ip=${node_ip} --advertise-address=${node_ip} --write-kubeconfig-mode=644" sh -
+echo "export KUBECONFIG=${KUBECONFIG}" > /etc/profile.d/k3s.sh
 sudo chmod 644 $KUBECONFIG
 
-CILIUM_CLI_VERSION=$(curl -s https://raw.githubusercontent.com/cilium/cilium-cli/main/stable.txt)
-CLI_ARCH=amd64
+cd /tmp
+cli_version=$(curl -sf https://raw.githubusercontent.com/cilium/cilium-cli/main/stable.txt)
+cli_arch=amd64
+if [ "$(uname -m)" = "aarch64" ]; then cli_arch=arm64; fi
+archive="cilium-linux-${cli_arch}.tar.gz"
 
-if [ "$(uname -m)" = "aarch64" ]; then CLI_ARCH=arm64; fi
-curl -L --fail --remote-name-all https://github.com/cilium/cilium-cli/releases/download/${CILIUM_CLI_VERSION}/cilium-linux-${CLI_ARCH}.tar.gz{,.sha256sum}
-sha256sum --check cilium-linux-${CLI_ARCH}.tar.gz.sha256sum
-sudo tar xzvfC cilium-linux-${CLI_ARCH}.tar.gz /usr/local/bin
-rm cilium-linux-${CLI_ARCH}.tar.gz{,.sha256sum}
+curl -L --fail --remote-name-all "https://github.com/cilium/cilium-cli/releases/download/${cli_version}/${archive}"{,.sha256sum}
+sha256sum --check "${archive}.sha256sum"
+tar xzf "${archive}" -C /usr/local/bin
+rm "${archive}" "${archive}.sha256sum"
 
-cilium install --set=ipam.operator.clusterPoolIPv4PodCIDRList="10.42.0.0/16" --set k8sServiceHost=192.168.56.10 --set k8sServicePort=6443
+context="sourceContext=pod;destinationContext=pod"
 
-NODE_TOKEN=$(cat /var/lib/rancher/k3s/server/node-token)
-echo "NODE_TOKEN=${NODE_TOKEN}" >> .env.nodes
+if ! kubectl -n kube-system get daemonset cilium >/dev/null 2>&1; then
+  cilium install \
+    --set ipam.operator.clusterPoolIPv4PodCIDRList="10.42.0.0/16" \
+    --set k8sServiceHost="${node_ip}" \
+    --set k8sServicePort=6443 \
+    --set hubble.relay.enabled=true \
+    --set hubble.metrics.enabled="{drop:${context},tcp:${context},flow:${context}}"
+fi
