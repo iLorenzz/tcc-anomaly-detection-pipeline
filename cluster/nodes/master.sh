@@ -42,3 +42,5 @@ if [ -f /vagrant/sealed-key.yaml ]; then
   kubectl apply -f /vagrant/sealed-key.yaml
 fi
 kubectl apply -f https://github.com/bitnami/sealed-secrets/releases/download/v0.41.2/controller.yaml
+
+./namespaces.sh
