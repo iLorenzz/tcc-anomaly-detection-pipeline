@@ -1,2 +1,5 @@
 .vagrant
 .env.nodes
+sealed-key.yaml
+
+general-secret.yaml

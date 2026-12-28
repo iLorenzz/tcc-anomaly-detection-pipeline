@@ -37,3 +37,8 @@ if ! kubectl -n kube-system get daemonset cilium >/dev/null 2>&1; then
     --set hubble.metrics.enabled="{drop:${context},tcp:${context},flow:${context}}" \
     
 fi
+
+if [ -f /vagrant/sealed-key.yaml ]; then
+  kubectl apply -f /vagrant/sealed-key.yaml
+fi
+kubectl apply -f https://github.com/bitnami/sealed-secrets/releases/download/v0.41.2/controller.yaml
