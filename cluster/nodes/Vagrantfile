@@ -10,6 +10,15 @@ Vagrant.configure("2") do |config|
     }
 
     config.vm.box = "bento/ubuntu-24.04"
+    config.vm.provision "shell", inline: <<~SHELL
+      mkdir -p /etc/rancher/k3s
+      cat > /etc/rancher/k3s/registries.yaml <<YAML
+      mirrors:
+        "192.168.56.1:5000":
+          endpoint:
+            - "http://192.168.56.1:5000"
+      YAML
+    SHELL
 
     nodes.each do |name, spec|
       config.vm.define name do |node|
@@ -19,12 +28,12 @@ Vagrant.configure("2") do |config|
         node.vm.provider "virtualbox" do |vb|
           vb.cpus = 2
           vb.memory = spec[:memory]
+        end
 
         node.vm.provision "shell",
           path: spec[:script],
           args: [spec[:ip]],
           env: { "K3S_TOKEN" => token }
-        end
       end
     end
 end
