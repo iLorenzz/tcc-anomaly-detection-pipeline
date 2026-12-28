@@ -6,7 +6,7 @@ node_ip="$1"
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 
 curl -sfL https://get.k3s.io |
-  INSTALL_K3S_EXEC="--flannel-backend=none --disable-network-policy --node-ip=${node_ip} --advertise-address=${node_ip} --write-kubeconfig-mode=644" sh -
+  INSTALL_K3S_EXEC="--flannel-backend=none --disable-network-policy --node-ip=${node_ip} --advertise-address=${node_ip} --write-kubeconfig-mode=644 --disable-kube-proxy --disable=traefik" sh -
 echo "export KUBECONFIG=${KUBECONFIG}" > /etc/profile.d/k3s.sh
 sudo chmod 644 $KUBECONFIG
 
@@ -28,6 +28,12 @@ if ! kubectl -n kube-system get daemonset cilium >/dev/null 2>&1; then
     --set ipam.operator.clusterPoolIPv4PodCIDRList="10.42.0.0/16" \
     --set k8sServiceHost="${node_ip}" \
     --set k8sServicePort=6443 \
+    --set kubeProxyReplacement=true \
+    --set ingressController.enabled=true \
+    --set ingressController.loadbalancerMode=shared \
+    --set ingressController.service.type=NodePort \
+    --set ingressController.service.insecureNodePort=30080 \
     --set hubble.relay.enabled=true \
-    --set hubble.metrics.enabled="{drop:${context},tcp:${context},flow:${context}}"
+    --set hubble.metrics.enabled="{drop:${context},tcp:${context},flow:${context}}" \
+    
 fi
