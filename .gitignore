@@ -3,4 +3,5 @@
 sealed-key.yaml
 
 general-secret.yaml
+jwt-secret.yaml
 secrets.yaml
