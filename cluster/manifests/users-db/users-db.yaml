@@ -60,6 +60,13 @@ spec:
             secretKeyRef:
               name: users-db-env
               key: USERS_DB_POSTGRES_DB
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
         volumeMounts:
         - name: data
           mountPath: /var/lib/postgresql
