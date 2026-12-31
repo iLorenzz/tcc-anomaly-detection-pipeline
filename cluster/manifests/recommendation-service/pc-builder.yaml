@@ -68,7 +68,7 @@ spec:
             app: pc-builder-deploy
       containers:
       - name: pc-builder
-        image: 192.168.56.1:5000/recommendation-service:1.0.0
+        image: 192.168.56.1:5000/recommendation-service:1.0.1
         ports:
         - containerPort: 50052
           name: pc-builder
@@ -116,11 +116,11 @@ spec:
             cpu: 600m
             memory: 128Mi
         readinessProbe:
-          tcpSocket:
+          grpc:
             port: 50052
           periodSeconds: 10
         livenessProbe:
-          tcpSocket:
+          grpc:
             port: 50052
           periodSeconds: 20
           failureThreshold: 6
