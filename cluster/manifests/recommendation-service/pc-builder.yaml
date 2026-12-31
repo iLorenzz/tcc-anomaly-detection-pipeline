@@ -1,0 +1,126 @@
+apiVersion: v1
+kind: Service
+metadata:
+ name:  pc-builder-service
+ namespace: recommendation
+ labels:
+   app: pc-builder-service
+spec:
+  selector:
+    app: pc-builder-deploy
+  ports:
+    - name: grpc
+      protocol: TCP
+      appProtocol: kubernetes.io/h2c #tells the application protocol
+      port: 50052
+      targetPort: 50052
+  type: ClusterIP
+
+---
+
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: pc-builder-hpa
+  namespace: recommendation
+spec:
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 180
+  metrics:
+  - resource:
+      name: cpu
+      target:
+        averageUtilization: 70
+        type: Utilization
+    type: Resource
+  minReplicas: 1
+  maxReplicas: 2
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: pc-builder-deploy
+
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pc-builder-deploy
+  namespace: recommendation
+spec:
+  selector:
+    matchLabels:
+      app: pc-builder-deploy
+  template: 
+    metadata:
+      labels:
+        app: pc-builder-deploy
+    spec:
+      nodeSelector:
+        role: app
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: pc-builder-deploy
+      containers:
+      - name: pc-builder
+        image: 192.168.56.1:5000/recommendation-service:1.0.0
+        ports:
+        - containerPort: 50052
+          name: pc-builder
+        env:
+        - name: ADDR
+          valueFrom:
+            secretKeyRef:
+              name: recommendation-service-env
+              key: RECOMMENDATION_MICROSERVICE_ADDR
+        - name: PGHOST
+          valueFrom:
+            secretKeyRef:
+              name: recommendation-service-env
+              key: RECOMMENDATION_PGHOST
+        - name: PGPORT
+          valueFrom:
+            secretKeyRef:
+              name: recommendation-service-env
+              key: RECOMMENDATION_PGPORT
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              name: recommendation-service-env
+              key: RECOMMENDATION_PGUSER
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: recommendation-service-env
+              key: RECOMMENDATION_PGPASSWORD
+        - name: PGDATABASE
+          valueFrom:
+            secretKeyRef:
+              name: recommendation-service-env
+              key: RECOMMENDATION_PGDATABASE
+        - name: PGSSLMODE
+          valueFrom:
+            secretKeyRef:
+              name: recommendation-service-env
+              key: RECOMMENDATION_PGSSLMODE
+        resources:
+          requests:
+            cpu: 200m
+            memory: 64Mi
+          limits:
+            cpu: 600m
+            memory: 128Mi
+        readinessProbe:
+          tcpSocket:
+            port: 50052
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: 50052
+          periodSeconds: 20
+          failureThreshold: 6
