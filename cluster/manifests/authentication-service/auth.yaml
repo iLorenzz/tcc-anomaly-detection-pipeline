@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: Service
+metadata:
+ name:  auth-service
+ namespace: authentication
+ labels:
+   app: auth-service
+spec:
+  selector:
+    app: auth-deploy
+  ports:
+    - name: grpc
+      protocol: TCP
+      appProtocol: kubernetes.io/h2c #tells the application protocol
+      port: 50051
+      targetPort: 50051
+  type: ClusterIP
+
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-deploy
+  namespace: authentication
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: auth-deploy
+  template: 
+    metadata:
+      labels:
+        app: auth-deploy
+    spec:
+      nodeSelector:
+        role: app
+      containers:
+      - name: auth
+        image: 192.168.56.1:5000/authentication-service:1.0.0
+        ports:
+        - containerPort: 50051
+          name: auth
+        env:
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: general-env
+              key: JWT_SECRET
+        - name: JWT_EXPIRATION
+          valueFrom:
+            secretKeyRef:
+              name: authentication-service-env
+              key: AUTH_MICROSERVICE_JWT_EXPIRATION
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: authentication-service-env
+              key: AUTH_MICROSERVICE_USERS_DATABASE_URL
+        - name: SMTP_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: authentication-service-env
+              key: AUTH_MICROSERVICE_SMTP_USERNAME
+        - name: SMTP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: authentication-service-env
+              key: AUTH_MICROSERVICE_SMTP_PASSWORD
+        resources:
+          requests:
+            cpu: 150m
+            memory: 64Mi
+          limits:
+            cpu: 600m
+            memory: 256Mi
+        readinessProbe:
+          tcpSocket:
+            port: 50051
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: 50051
+          periodSeconds: 20
+          failureThreshold: 6
