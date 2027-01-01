@@ -1,0 +1,123 @@
+apiVersion: v1
+kind: Service
+metadata: 
+ name: api-gateway-service
+ namespace: api-gateway
+ labels:
+   app: api-gateway-service
+spec:
+  selector:
+    app: api-gateway-deploy
+  ports:
+    - name: http
+      protocol: TCP
+      appProtocol: http #tells the application protocol
+      port: 50050
+      targetPort: 50050
+  type: ClusterIP
+
+---
+
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api-gateway-hpa
+  namespace: api-gateway
+spec:
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 180
+  metrics:
+  - resource:
+      name: cpu
+      target:
+        averageUtilization: 70
+        type: Utilization
+    type: Resource
+  minReplicas: 2
+  maxReplicas: 3
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api-gateway-deploy
+
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway-deploy
+  namespace: api-gateway
+spec:
+  selector:
+    matchLabels:
+      app: api-gateway-deploy
+  template: 
+    metadata:
+      labels:
+        app: api-gateway-deploy
+    spec:
+      nodeSelector:
+        role: app
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: api-gateway-deploy
+      containers:
+      - name: api-gateway
+        image: 192.168.56.1:5000/api-gateway:1.0.0
+        ports:
+        - containerPort: 50050
+          name: api-gateway
+        env:
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: jwt-env
+              key: JWT_SECRET
+        - name: PORT
+          valueFrom:
+            secretKeyRef:
+              name: api-gateway-env
+              key: API_GATEWAY_PORT
+        - name: AUTH_MICROSERVICE_URL
+          valueFrom:
+            secretKeyRef:
+              name: api-gateway-env
+              key: AUTH_MICROSERVICE_URL
+        - name: USERS_MICROSERVICE_URL
+          valueFrom:
+            secretKeyRef:
+              name: api-gateway-env
+              key: USERS_MICROSERVICE_URL
+        - name: RECOMMENDATION_MICROSERVICE_URL
+          valueFrom:
+            secretKeyRef:
+              name: api-gateway-env
+              key: RECOMMENDATION_MICROSERVICE_URL
+        - name: BENCHMARK_MICROSERVICE_URL
+          valueFrom:
+            secretKeyRef:
+              name: api-gateway-env
+              key: BENCHMARK_MICROSERVICE_URL
+        resources:
+          requests:
+            cpu: 150m
+            memory: 64Mi
+          limits:
+            cpu: 300m
+            memory: 128Mi
+        readinessProbe:
+          httpGet:
+            path: /api-docs/openapi.json
+            port: 50050
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /api-docs/openapi.json
+            port: 50050
+          periodSeconds: 20
+          failureThreshold: 6
