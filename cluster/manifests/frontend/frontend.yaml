@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: Service
+metadata: 
+ name: frontend-service
+ labels:
+   app: frontend-service
+spec:
+  selector:
+    app: frontend-deploy
+  ports:
+    - name: http
+      protocol: TCP
+      appProtocol: http #tells the application protocol
+      port: 3000
+      targetPort: 3000
+  type: ClusterIP
+
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-deploy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend-deploy
+  template: 
+    metadata:
+      labels:
+        app: frontend-deploy
+    spec:
+      nodeSelector:
+        role: app
+      containers:
+      - name: frontend
+        image: 192.168.56.1:5000/frontend:1.0.0
+        ports:
+        - containerPort: 3000
+          name: frontend
+        env:
+        - name: NEXT_PUBLIC_API_URL
+          valueFrom:
+            secretKeyRef:
+              name: frontend-env
+              key: NEXT_PUBLIC_API_URL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 300m
+            memory: 256Mi
+        readinessProbe:
+          httpGet:
+            path: /sign-in
+            port: 3000
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /sign-in
+            port: 3000
+          periodSeconds: 20
+          failureThreshold: 6
