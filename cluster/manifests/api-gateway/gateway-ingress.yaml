@@ -6,7 +6,8 @@ metadata:
 spec:
   ingressClassName: cilium
   rules:
-  - http:
+  - host: build-a-computer.homelab
+    http:
       paths:
       - path: /api
         pathType: Prefix
